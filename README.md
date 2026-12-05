@@ -6,6 +6,69 @@ PixelDualCamera is a personal Android camera project built on the foundations of
 
 It started with a simple idea: I used to enjoy the dual-camera experience on my previous phone, but when I moved to a Google Pixel, I couldn't find the same experience I was looking for. Rather than give up on that feature, I decided to see if I could build something of my own.
 
+## Download and installation
+
+**The APK is not currently attached as a GitHub download.** You can generate it by building the project locally.
+
+### APK output location
+
+After a successful debug build, find the APK here:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+From the project folder on Windows, the full relative path is:
+
+```text
+.\app\build\outputs\apk\debug\app-debug.apk
+```
+
+### Build the APK yourself
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Metalheadbhavesh/KomaDroidv2.git
+```
+1. Download or clone this repository.
+2. Open the project in Android Studio.
+3. Allow Gradle synchronization to finish.
+4. Open a terminal in the project folder.
+5. Run:
+
+```powershell
+.\gradlew.bat assembleDebug
+```
+
+6. Wait for `BUILD SUCCESSFUL`.
+7. Open `app\build\outputs\apk\debug\` and locate `app-debug.apk`.
+8. Transfer the APK to your Android device and install it. You may need to allow installation from your chosen file manager or browser.
+
+This is a **debug build**, intended for testing. It is not a Play Store release.
+
+## Screenshots
+
+Screenshots from hands-on testing on a Google Pixel device will be added here.
+
+The planned gallery includes:
+
+### Main camera interface
+
+<!-- Add screenshot: screenshots/main-camera.png -->
+
+### Floating secondary camera preview
+
+<!-- Add screenshot: screenshots/floating-preview.png -->
+
+### Zoom controls
+
+<!-- Add screenshot: screenshots/zoom-controls.png -->
+
+### Settings and AMOLED theme
+
+<!-- Add screenshot: screenshots/settings.png -->
+
 ## Why this project exists
 
 I'm not a professional Android developer. I'm a technology enthusiast who missed a camera feature I genuinely enjoyed using.
@@ -51,28 +114,6 @@ The project uses Kotlin, Jetpack Compose and the Android Camera2 API.
 - Android SDK 37
 - Minimum Android SDK: 30
 - Gradle wrapper included in the repository
-
-### Build from source
-
-Clone the repository:
-
-```bash
-git clone https://github.com/Metalheadbhavesh/KomaDroidv2.git
-```
-
-Open the cloned project in Android Studio and allow Gradle synchronization to complete.
-
-To build a debug APK on Windows:
-
-```powershell
-.\gradlew.bat assembleDebug
-```
-
-The generated debug APK will be available under:
-
-```text
-app/build/outputs/apk/debug/
-```
 
 ## Privacy
 

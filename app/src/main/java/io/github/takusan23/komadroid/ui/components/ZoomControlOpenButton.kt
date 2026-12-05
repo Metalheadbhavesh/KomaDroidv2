@@ -6,11 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -18,70 +19,90 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import io.github.takusan23.komadroid.KomaDroidCameraManager
 import io.github.takusan23.komadroid.R
+import kotlin.math.abs
+
+private val standardPresets = listOf(0.5f, 1.0f, 2.0f, 5.0f)
 
 @Composable
 fun ZoomControlOpenButton(
     modifier: Modifier = Modifier,
     zoomData: KomaDroidCameraManager.CameraZoomData,
     onFrontZoomClick: () -> Unit,
-    onBackZoomClick: () -> Unit
+    onBackZoomClick: () -> Unit,
+    onZoomPresetSelected: (Float, Boolean) -> Unit
 ) {
+    val isRearSelected = remember { mutableStateOf(true) }
+    val currentZoom = if (isRearSelected.value) zoomData.currentBackCameraZoom else zoomData.currentFrontCameraZoom
+    val zoomRange = if (isRearSelected.value) zoomData.backCameraZoomRange else zoomData.frontCameraZoomRange
+    val supportedPresets = standardPresets.filter { zoomRange.contains(it) }
+
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         shape = CircleShape
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Camera Switch Toggle Button (Rear vs Front Zoom Control)
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                onClick = { isRearSelected.value = !isRearSelected.value }
+            ) {
+                Text(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    text = if (isRearSelected.value) "Rear" else "Front",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+
             Icon(
                 painter = painterResource(id = R.drawable.ic_zoom_in_24),
-                contentDescription = null
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
             )
 
-            ZoomIcon(
-                iconResId = R.drawable.ic_photo_camera_front_24,
-                text = zoomData.currentFrontCameraZoom.formatText(),
-                onClick = onFrontZoomClick
-            )
+            // Preset chips supported by selected camera range
+            supportedPresets.forEach { preset ->
+                val isSelected = abs(currentZoom - preset) < 0.1f
+                Surface(
+                    shape = CircleShape,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    onClick = { onZoomPresetSelected(preset, isRearSelected.value) }
+                ) {
+                    Text(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        text = "${preset.formatPreset()}x",
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
 
-            ZoomIcon(
-                iconResId = R.drawable.ic_photo_camera_24,
-                text = zoomData.currentBackCameraZoom.formatText(),
-                onClick = onBackZoomClick
-            )
+            // Button to open continuous slider for selected camera
+            Surface(
+                shape = CircleShape,
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                onClick = {
+                    if (isRearSelected.value) onBackZoomClick() else onFrontZoomClick()
+                }
+            ) {
+                Text(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    text = "${currentZoom.formatPreset()}x",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }
 
-@Composable
-private fun ZoomIcon(
-    modifier: Modifier = Modifier,
-    iconResId: Int,
-    text: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier,
-        shape = CircleShape,
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, LocalContentColor.current),
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(painter = painterResource(id = iconResId), contentDescription = null)
-            Text(text = text)
-        }
-    }
-}
-
-/** 少数第1桁まで */
-private fun Float.formatText(): String {
-    return "%.1f".format(this)
+private fun Float.formatPreset(): String {
+    return if (this == this.toInt().toFloat()) this.toInt().toString() else "%.1f".format(this)
 }

@@ -10,7 +10,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.takusan23.komadroid"
+        applicationId = "io.github.bhavesh.pixeldualcam"
         minSdk = 30
         targetSdk = 37
         versionCode = 9

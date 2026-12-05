@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">KomaDroid</string>
+    <string name="app_name">PixelDualCamera</string>
     <string name="dialog_error_camera_open">Failed to prepare the camera. The device may not support the function to use the front and rear cameras at the same time. Please try using a relatively recent device (a device with Android 11 or later pre-installed).</string>
     <string name="dialog_error_title">There was a problem</string>
     <string name="dialog_error_unknown">An unknown error occurred. Please try restarting the app.</string>

@@ -13,3 +13,37 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Android Studio and IDE
+.idea/
+*.iml
+
+# Gradle and Kotlin build files
+.gradle/
+.kotlin/
+**/build/
+.externalNativeBuild/
+.cxx/
+
+# Local machine configuration
+local.properties
+
+# Signing credentials
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Release packages and signing outputs
+*.apk
+*.aab
+*.idsig
+
+# Local environment and temporary files
+.env
+.DS_Store
+Thumbs.db
+
+# Local backup files
+*.bak

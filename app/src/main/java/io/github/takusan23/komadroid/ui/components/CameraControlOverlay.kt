@@ -10,19 +10,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import io.github.takusan23.komadroid.KomaDroidCameraManager
 import kotlinx.coroutines.delay
 
-/** TODO null で非表示はイマイチなので直すべき */
 private enum class OpenZoomSliderState {
     FrontCameraZoom,
     BackCameraZoom
@@ -40,8 +44,6 @@ fun CameraControlOverlay(
     onShutterClick: () -> Unit,
     onFlipClick: () -> Unit,
     onSettingButton: () -> Unit,
-    isMoveEnable: Boolean,
-    onMoveEnable: (Boolean) -> Unit,
     onScreenRotationClick: () -> Unit,
     onZoomChange: (KomaDroidCameraManager.CameraZoomData) -> Unit,
     isVideoRecording: Boolean
@@ -52,7 +54,34 @@ fun CameraControlOverlay(
         modifier = modifier
             .systemBarsPadding()
             .fillMaxSize()
+            .padding(16.dp)
     ) {
+        // Top Bar: Recording indicator & Settings
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isVideoRecording) {
+                Surface(
+                    color = Color.Red.copy(alpha = 0.8f),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        text = "● REC",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            } else {
+                Box {}
+            }
+
+            SettingButton(onClick = onSettingButton)
+        }
 
         if (isLandscape) {
             Landscape(
@@ -61,9 +90,6 @@ fun CameraControlOverlay(
                 onCaptureModeChange = onCaptureModeChange,
                 onShutterClick = onShutterClick,
                 onFlipClick = onFlipClick,
-                onSettingButton = onSettingButton,
-                isMoveEnable = isMoveEnable,
-                onMoveEnable = onMoveEnable,
                 screenRotateType = screenRotateType,
                 onScreenRotationClick = onScreenRotationClick,
                 zoomData = zoomData,
@@ -77,9 +103,6 @@ fun CameraControlOverlay(
                 onCaptureModeChange = onCaptureModeChange,
                 onShutterClick = onShutterClick,
                 onFlipClick = onFlipClick,
-                onSettingButton = onSettingButton,
-                isMoveEnable = isMoveEnable,
-                onMoveEnable = onMoveEnable,
                 screenRotateType = screenRotateType,
                 onScreenRotationClick = onScreenRotationClick,
                 zoomData = zoomData,
@@ -99,26 +122,19 @@ private fun Portrait(
     onCaptureModeChange: (KomaDroidCameraManager.CaptureMode) -> Unit,
     onShutterClick: () -> Unit,
     onFlipClick: () -> Unit,
-    onSettingButton: () -> Unit,
-    isMoveEnable: Boolean,
-    onMoveEnable: (Boolean) -> Unit,
     onScreenRotationClick: () -> Unit,
     onZoomChange: (KomaDroidCameraManager.CameraZoomData) -> Unit,
     isVideoRecording: Boolean
 ) {
-    // ズームを開くか。null で開かない
     val openZoomSliderOrNull = remember { mutableStateOf<OpenZoomSliderState?>(null) }
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
-        // ズームのスライダーを表示する場合、それ以外のボタンを消す
         if (openZoomSliderOrNull.value != null) {
             val openZoomSliderState = openZoomSliderOrNull.value!!
-
-            // 最後のズームの値変更呼び出しからしばらく経ったら消す
             LaunchedEffect(key1 = zoomData) {
                 delay(ZoomSliderTimeoutMs)
                 openZoomSliderOrNull.value = null
@@ -152,58 +168,43 @@ private fun Portrait(
                 FlipButton(onClick = onFlipClick)
 
                 ZoomControlOpenButton(
-                    modifier = Modifier,
                     zoomData = zoomData,
                     onFrontZoomClick = { openZoomSliderOrNull.value = OpenZoomSliderState.FrontCameraZoom },
-                    onBackZoomClick = { openZoomSliderOrNull.value = OpenZoomSliderState.BackCameraZoom }
-                )
-
-                MoveEnableButton(
-                    isEnable = isMoveEnable,
-                    onClick = onMoveEnable
+                    onBackZoomClick = { openZoomSliderOrNull.value = OpenZoomSliderState.BackCameraZoom },
+                    onZoomPresetSelected = { preset, isBack ->
+                        if (isBack) {
+                            onZoomChange(zoomData.copy(currentBackCameraZoom = preset))
+                        } else {
+                            onZoomChange(zoomData.copy(currentFrontCameraZoom = preset))
+                        }
+                    }
                 )
             }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                // 録画中は塞ぐ
-                if (!isVideoRecording) {
-                    CaptureModeSwitch(
-                        currentCaptureMode = currentCaptureMode,
-                        onChange = onCaptureModeChange
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                ShutterButton(
-                    onClick = onShutterClick,
-                    isVideoRecording = isVideoRecording
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceAround
+        ) {
+            // 録画中は非表示
+            if (!isVideoRecording) {
+                CaptureModeSwitch(
+                    currentCaptureMode = currentCaptureMode,
+                    onChange = onCaptureModeChange
                 )
             }
 
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceAround
-            ) {
-                // 録画中は塞ぐ
-                if (!isVideoRecording) {
-                    ScreenRotationLockButton(
-                        screenRotateType = screenRotateType,
-                        onClick = onScreenRotationClick
-                    )
+            ShutterButton(
+                onClick = onShutterClick,
+                isVideoRecording = isVideoRecording
+            )
 
-                    SettingButton(onClick = onSettingButton)
-                }
+            if (!isVideoRecording) {
+                ScreenRotationLockButton(
+                    screenRotateType = screenRotateType,
+                    onClick = onScreenRotationClick
+                )
             }
         }
     }
@@ -218,23 +219,15 @@ private fun Landscape(
     onCaptureModeChange: (KomaDroidCameraManager.CaptureMode) -> Unit,
     onShutterClick: () -> Unit,
     onFlipClick: () -> Unit,
-    onSettingButton: () -> Unit,
-    isMoveEnable: Boolean,
-    onMoveEnable: (Boolean) -> Unit,
     onScreenRotationClick: () -> Unit,
     onZoomChange: (KomaDroidCameraManager.CameraZoomData) -> Unit,
     isVideoRecording: Boolean
 ) {
-    // ズームを開くか。null で開かない
     val openZoomSliderOrNull = remember { mutableStateOf<OpenZoomSliderState?>(null) }
 
-    Row(modifier = modifier) {
-
-        // TODO 横画面でもズームを縦に並べたい、けど自前で縦用のコンポーネントを作らないとダメそうで一旦保留
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (openZoomSliderOrNull.value != null) {
             val openZoomSliderState = openZoomSliderOrNull.value!!
-
-            // 最後のズームの値変更呼び出しからしばらく経ったら消す
             LaunchedEffect(key1 = zoomData) {
                 delay(ZoomSliderTimeoutMs)
                 openZoomSliderOrNull.value = null
@@ -267,7 +260,14 @@ private fun Landscape(
                 modifier = Modifier.align(Alignment.Bottom),
                 zoomData = zoomData,
                 onFrontZoomClick = { openZoomSliderOrNull.value = OpenZoomSliderState.FrontCameraZoom },
-                onBackZoomClick = { openZoomSliderOrNull.value = OpenZoomSliderState.BackCameraZoom }
+                onBackZoomClick = { openZoomSliderOrNull.value = OpenZoomSliderState.BackCameraZoom },
+                onZoomPresetSelected = { preset, isBack ->
+                    if (isBack) {
+                        onZoomChange(zoomData.copy(currentBackCameraZoom = preset))
+                    } else {
+                        onZoomChange(zoomData.copy(currentFrontCameraZoom = preset))
+                    }
+                }
             )
         }
 
@@ -276,57 +276,28 @@ private fun Landscape(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceAround
         ) {
-            MoveEnableButton(
-                modifier = Modifier.graphicsLayer { rotationZ = 270f },
-                isEnable = isMoveEnable,
-                onClick = onMoveEnable
-            )
-
             FlipButton(onClick = onFlipClick)
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.SpaceAround,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // 録画中は塞ぐ
-                if (!isVideoRecording) {
-                    SettingButton(onClick = onSettingButton)
-
-                    ScreenRotationLockButton(
-                        screenRotateType = screenRotateType,
-                        onClick = onScreenRotationClick
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                ShutterButton(
-                    onClick = onShutterClick,
-                    isVideoRecording = isVideoRecording
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (!isVideoRecording) {
+                ScreenRotationLockButton(
+                    screenRotateType = screenRotateType,
+                    onClick = onScreenRotationClick
                 )
             }
 
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                // TODO 横のやつを回転させて暫定対応、切り替えボタン自前で作ったほうがいいかも
+            ShutterButton(
+                onClick = onShutterClick,
+                isVideoRecording = isVideoRecording
+            )
 
-                // 録画中は塞ぐ
-                if (!isVideoRecording) {
-                    CaptureModeSwitch(
-                        modifier = Modifier.graphicsLayer { rotationZ = 270f },
-                        currentCaptureMode = currentCaptureMode,
-                        onChange = onCaptureModeChange
-                    )
-                }
+            if (!isVideoRecording) {
+                CaptureModeSwitch(
+                    modifier = Modifier.graphicsLayer { rotationZ = 270f },
+                    currentCaptureMode = currentCaptureMode,
+                    onChange = onCaptureModeChange
+                )
             }
         }
     }

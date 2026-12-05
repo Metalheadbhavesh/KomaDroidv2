@@ -26,6 +26,7 @@ import io.github.takusan23.akaricore.graphics.AkariGraphicsProcessor
 import io.github.takusan23.akaricore.graphics.AkariGraphicsSurfaceTexture
 import io.github.takusan23.akaricore.graphics.AkariGraphicsTextureRenderer
 import io.github.takusan23.komadroid.tool.CameraDeviceState
+import io.github.takusan23.komadroid.tool.CameraGeometryHelper
 import io.github.takusan23.komadroid.tool.CameraSettingData
 import io.github.takusan23.komadroid.tool.DataStoreTool
 import io.github.takusan23.komadroid.tool.SessionConfigureFailedException
@@ -67,9 +68,27 @@ class KomaDroidCameraManager(
     lifecycle: Lifecycle
 ) {
 
-    var scale = 0.5f // TODO 拡大縮小
-    var xPos = 0f // TODO X座標
-    var yPos = 0f // TODO Y座標
+    private val _scaleFlow = MutableStateFlow(0.5f)
+    val scaleFlow = _scaleFlow.asStateFlow()
+
+    private val _xPosFlow = MutableStateFlow(0f)
+    val xPosFlow = _xPosFlow.asStateFlow()
+
+    private val _yPosFlow = MutableStateFlow(0f)
+    val yPosFlow = _yPosFlow.asStateFlow()
+
+    var scale: Float
+        get() = _scaleFlow.value
+        set(value) { _scaleFlow.value = value }
+
+    var xPos: Float
+        get() = _xPosFlow.value
+        set(value) { _xPosFlow.value = value }
+
+    var yPos: Float
+        get() = _yPosFlow.value
+        set(value) { _yPosFlow.value = value }
+
     var isFlip = false // TODO 前面背面カメラを入れ替える
 
     private val scope = CoroutineScope(Dispatchers.Default + Job())
@@ -765,12 +784,13 @@ class KomaDroidCameraManager(
             }
         })
         drawSurfaceTexture(popupTexture, nullOrTextureUpdateTimeoutMs = 500, onTransform = { mvpMatrix ->
-            if (isLandScape) {
-                // 回転する
-                Matrix.rotateM(mvpMatrix, 0, 90f, 0f, 0f, 1f)
-            }
-            Matrix.scaleM(mvpMatrix, 0, scale, scale, 1f)
-            Matrix.translateM(mvpMatrix, 0, xPos, yPos, 1f)
+            CameraGeometryHelper.applyPopupTransformation(
+                matrix = mvpMatrix,
+                scale = scale,
+                xPos = xPos,
+                yPos = yPos,
+                isLandscape = isLandScape
+            )
         })
     }
 

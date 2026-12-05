@@ -3,13 +3,17 @@ package io.github.takusan23.komadroid.ui.screen
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,10 +28,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.takusan23.komadroid.KomaDroidCameraManager
-import io.github.takusan23.komadroid.R
+import io.github.takusan23.komadroid.tool.CameraGeometryHelper
 import io.github.takusan23.komadroid.tool.DataStoreTool
 import io.github.takusan23.komadroid.ui.components.CameraControlOverlay
 import io.github.takusan23.komadroid.ui.components.ComposeSurfaceView
@@ -35,6 +42,7 @@ import io.github.takusan23.komadroid.ui.components.ErrorDialog
 import io.github.takusan23.komadroid.ui.components.ScreenRotateType
 import io.github.takusan23.komadroid.ui.screen.setting.SettingSheet
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** カメラ画面 */
 @Composable
@@ -44,6 +52,7 @@ fun CameraScreen(onNavigation: (MainScreenNavigation) -> Unit) {
     val configuration = LocalConfiguration.current
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
     val isLandScape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     // カメラとプレビュー、撮影、録画を司るクラス
@@ -58,7 +67,10 @@ fun CameraScreen(onNavigation: (MainScreenNavigation) -> Unit) {
     val errorOrNull = komaDroidCameraManager.errorFlow.collectAsState()
     val captureMode = komaDroidCameraManager.captureModeFlow.collectAsState()
 
-    val isMoveEnable = remember { mutableStateOf(false) }
+    val scaleState = komaDroidCameraManager.scaleFlow.collectAsState()
+    val xPosState = komaDroidCameraManager.xPosFlow.collectAsState()
+    val yPosState = komaDroidCameraManager.yPosFlow.collectAsState()
+
     val currentScreenRotateType = remember { mutableStateOf(ScreenRotateType.UnLockScreenRotation) }
     val isSettingOpen = remember { mutableStateOf(false) }
 
@@ -66,7 +78,7 @@ fun CameraScreen(onNavigation: (MainScreenNavigation) -> Unit) {
     LaunchedEffect(key1 = currentScreenRotateType.value) {
         (context as? Activity)?.requestedOrientation = when (currentScreenRotateType.value) {
             ScreenRotateType.BlockRotationRequest -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
-            ScreenRotateType.UnLockScreenRotation -> ActivityInfo.SCREEN_ORIENTATION_SENSOR // 端末設定よりもセンサーを優先する
+            ScreenRotateType.UnLockScreenRotation -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
             ScreenRotateType.LockScreenRotation -> if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
@@ -81,8 +93,6 @@ fun CameraScreen(onNavigation: (MainScreenNavigation) -> Unit) {
 
     // 設定を開くか
     if (cameraSettingData.value != null && isSettingOpen.value) {
-        // TODO 設定内容を KomaDroidCameraManager でも監視していて、高頻度で設定内容を書き換えると startPreview() がエラーになる。
-        // TODO 仕方ないので閉じたときだけ設定を保存するようにした。
         val currentSettingData = remember { mutableStateOf(cameraSettingData.value!!) }
         SettingSheet(
             onDismiss = {
@@ -100,11 +110,10 @@ fun CameraScreen(onNavigation: (MainScreenNavigation) -> Unit) {
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        ComposeSurfaceView(
+        BoxWithConstraints(
             modifier = Modifier
                 .align(Alignment.Center)
                 .then(
-                    // たまに目一杯表示されないことがあり then() している
                     if (cameraSettingData.value != null) {
                         Modifier.aspectRatio(
                             cameraSettingData.value!!
@@ -113,56 +122,79 @@ fun CameraScreen(onNavigation: (MainScreenNavigation) -> Unit) {
                         )
                     } else Modifier
                 )
-                .pointerInput(isMoveEnable.value) {
-                    if (isMoveEnable.value) {
-                        // ピンチイン、ピンチアウトで拡大縮小
-                        detectTransformGestures { _, _, zoom, _ ->
-                            komaDroidCameraManager.scale *= zoom
+                .fillMaxSize()
+        ) {
+            val containerWidthPx = constraints.maxWidth.toFloat()
+            val containerHeightPx = constraints.maxHeight.toFloat()
+
+            // Render SurfaceView for Camera Preview (No gesture detectors here)
+            ComposeSurfaceView(
+                modifier = Modifier.fillMaxSize(),
+                onCreateSurface = { surfaceHolder -> komaDroidCameraManager.setPreviewSurfaceHolder(surfaceHolder) },
+                onSizeChanged = { _, _ -> /* do nothing */ },
+                onDestroySurface = { komaDroidCameraManager.setPreviewSurfaceHolder(null) }
+            )
+
+            // Calculate exact bounding rectangle using shared CameraGeometryHelper
+            if (containerWidthPx > 0f && containerHeightPx > 0f) {
+                val windowRect = CameraGeometryHelper.calculateFloatingWindowRect(
+                    containerWidth = containerWidthPx,
+                    containerHeight = containerHeightPx,
+                    scale = scaleState.value,
+                    xPos = xPosState.value,
+                    yPos = yPosState.value,
+                    isLandscape = isLandScape
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .offset {
+                            IntOffset(windowRect.left.roundToInt(), windowRect.top.roundToInt())
                         }
-                    }
-                }
-                .pointerInput(isMoveEnable.value) {
-                    if (isMoveEnable.value) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            // テクスチャ座標が Y 座標においては反転してるので多分 -= であってる
-                            // イキすぎイクイクすぎるので 1000 で割っている
-                            if (isLandScape) {
-                                komaDroidCameraManager.xPos -= (dragAmount.y / 1000f)
-                                komaDroidCameraManager.yPos -= (dragAmount.x / 1000f)
-                            } else {
-                                komaDroidCameraManager.xPos += (dragAmount.x / 1000f)
-                                komaDroidCameraManager.yPos -= (dragAmount.y / 1000f)
+                        .size(
+                            width = with(density) { windowRect.width.toDp() },
+                            height = with(density) { windowRect.height.toDp() }
+                        )
+                        .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.8f)), RoundedCornerShape(12.dp))
+                        .pointerInput(isLandScape, containerWidthPx, containerHeightPx) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                val newScale = (komaDroidCameraManager.scale * zoom).coerceIn(0.2f, 0.8f)
+                                komaDroidCameraManager.scale = newScale
+
+                                val dx = if (isLandScape) (-2f * pan.y / containerHeightPx) else (2f * pan.x / containerWidthPx)
+                                val dy = if (isLandScape) (-2f * pan.x / containerWidthPx) else (-2f * pan.y / containerHeightPx)
+
+                                val (clampedX, clampedY) = CameraGeometryHelper.clampPosition(
+                                    xPos = komaDroidCameraManager.xPos + dx,
+                                    yPos = komaDroidCameraManager.yPos + dy,
+                                    scale = newScale
+                                )
+                                komaDroidCameraManager.xPos = clampedX
+                                komaDroidCameraManager.yPos = clampedY
                             }
                         }
-                    }
-                },
-            onCreateSurface = { surfaceHolder -> komaDroidCameraManager.setPreviewSurfaceHolder(surfaceHolder) },
-            onSizeChanged = { _, _ -> /* do nothing */ },
-            onDestroySurface = { komaDroidCameraManager.setPreviewSurfaceHolder(null) }
-        )
+                )
+            }
+        }
 
-        // 撮影ボタンとかあるやつ
+        // Pixel-inspired Camera Control Overlay
         CameraControlOverlay(
             currentCaptureMode = captureMode.value,
             onCaptureModeChange = { mode -> komaDroidCameraManager.switchCaptureMode(mode) },
             onShutterClick = {
-                // TODO いい加減もうちょっと綺麗にしたい
                 scope.launch {
                     when (captureMode.value) {
-
                         KomaDroidCameraManager.CaptureMode.PICTURE -> {
                             komaDroidCameraManager.awaitTakePicture()
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
-
                         KomaDroidCameraManager.CaptureMode.VIDEO -> {
                             if (isVideoRecording.value) {
                                 komaDroidCameraManager.awaitStopRecordVideo()
                                 currentScreenRotateType.value = ScreenRotateType.UnLockScreenRotation
                             } else {
                                 komaDroidCameraManager.startRecordVideo()
-                                currentScreenRotateType.value = ScreenRotateType.BlockRotationRequest // 録画中は回転しないように
+                                currentScreenRotateType.value = ScreenRotateType.BlockRotationRequest
                             }
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         }
@@ -171,7 +203,6 @@ fun CameraScreen(onNavigation: (MainScreenNavigation) -> Unit) {
             },
             onFlipClick = { komaDroidCameraManager.isFlip = !komaDroidCameraManager.isFlip },
             onSettingButton = { isSettingOpen.value = !isSettingOpen.value },
-            isMoveEnable = isMoveEnable.value,
             screenRotateType = currentScreenRotateType.value,
             onScreenRotationClick = {
                 currentScreenRotateType.value = when (currentScreenRotateType.value) {
@@ -179,14 +210,6 @@ fun CameraScreen(onNavigation: (MainScreenNavigation) -> Unit) {
                     ScreenRotateType.UnLockScreenRotation -> ScreenRotateType.LockScreenRotation
                     ScreenRotateType.LockScreenRotation -> ScreenRotateType.UnLockScreenRotation
                 }
-            },
-            onMoveEnable = {
-                isMoveEnable.value = !isMoveEnable.value
-                Toast.makeText(
-                    context,
-                    context.getString(if (isMoveEnable.value) R.string.screen_camera_move_enable else R.string.screen_camera_move_disable),
-                    Toast.LENGTH_SHORT
-                ).show()
             },
             zoomData = zoomData.value,
             onZoomChange = { komaDroidCameraManager.updateZoomData(it) },

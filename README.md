@@ -8,45 +8,54 @@ It started with a simple idea: I used to enjoy the dual-camera experience on my 
 
 ## Download and installation
 
-**The APK is not currently attached as a GitHub download.** You can generate it by building the project locally.
+The latest signed APK is available through GitHub Releases.
 
-### APK output location
+**[Download PixelDualCamera v2.5.0 (APK)](https://github.com/Metalheadbhavesh/KomaDroidv2/releases/download/pixeldualcam-v2.5.0/PixelDualCamera-v2.5.0.apk)**
 
-After a successful debug build, find the APK here:
+[View release notes and previous versions](https://github.com/Metalheadbhavesh/KomaDroidv2/releases)
 
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
+### Compatibility
 
-From the project folder on Windows, the full relative path is:
+- Android 11 or later (API 30+)
+- Application ID: `io.github.bhavesh.pixeldualcam`
+- Current version: `2.5.0`
+- Version code: `9`
 
-```text
-.\app\build\outputs\apk\debug\app-debug.apk
-```
+### Installation
 
-### Build the APK yourself
+1. Download the APK using the link above.
+2. Open the downloaded APK on your Android device.
+3. Allow installation from your browser or file manager if Android asks.
+4. Complete the installation and grant camera and microphone permissions when prompted.
 
-Clone the repository:
+This is an independently distributed APK, not a Play Store release.
 
-```bash
-git clone https://github.com/Metalheadbhavesh/KomaDroidv2.git
-```
-1. Download or clone this repository.
-2. Open the project in Android Studio.
-3. Allow Gradle synchronization to finish.
-4. Open a terminal in the project folder.
-5. Run:
+## Screenshots
 
-```powershell
-.\gradlew.bat assembleDebug
-```
-
-6. Wait for `BUILD SUCCESSFUL`.
-7. Open `app\build\outputs\apk\debug\` and locate `app-debug.apk`.
-8. Transfer the APK to your Android device and install it. You may need to allow installation from your chosen file manager or browser.
-
-This is a **debug build**, intended for testing. It is not a Play Store release.
-
+<div align="center">
+<table>
+<tr>
+<td align="center">
+<strong>Main camera</strong><br/>
+<img src="screenshots/main-camera.jpg" width="220" alt="PixelDualCamera main camera interface"/>
+</td>
+<td align="center">
+<strong>Floating camera preview</strong><br/>
+<img src="screenshots/floating-preview.jpg" width="220" alt="PixelDualCamera floating camera preview"/>
+</td>
+</tr>
+<tr>
+<td align="center">
+<strong>Zoom controls</strong><br/>
+<img src="screenshots/zoom-controls.jpg" width="220" alt="PixelDualCamera zoom controls"/>
+</td>
+<td align="center">
+<strong>Recording interface</strong><br/>
+<img src="screenshots/recording-ui.jpg" width="220" alt="PixelDualCamera video recording interface"/>
+</td>
+</tr>
+</table>
+</div>
 
 ## Why this project exists
 
@@ -94,9 +103,37 @@ The project uses Kotlin, Jetpack Compose and the Android Camera2 API.
 - Minimum Android SDK: 30
 - Gradle wrapper included in the repository
 
+### Build a debug APK
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Metalheadbhavesh/KomaDroidv2.git
+```
+
+1. Open the project in Android Studio.
+2. Allow Gradle synchronization to finish.
+3. Open a terminal in the project folder.
+4. Run:
+
+```powershell
+.\gradlew.bat assembleDebug
+```
+
+5. Wait for `BUILD SUCCESSFUL`.
+6. Find the APK at:
+
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+This generates a debug build intended for testing.
+
 ## Privacy
 
 For information about the app's privacy practices, please refer to [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
+
+The current release does not request the Android INTERNET permission.
 
 ## License
 

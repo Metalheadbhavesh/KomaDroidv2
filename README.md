@@ -47,27 +47,6 @@ git clone https://github.com/Metalheadbhavesh/KomaDroidv2.git
 
 This is a **debug build**, intended for testing. It is not a Play Store release.
 
-## Screenshots
-
-Screenshots from hands-on testing on a Google Pixel device will be added here.
-
-The planned gallery includes:
-
-### Main camera interface
-
-<!-- Add screenshot: screenshots/main-camera.png -->
-
-### Floating secondary camera preview
-
-<!-- Add screenshot: screenshots/floating-preview.png -->
-
-### Zoom controls
-
-<!-- Add screenshot: screenshots/zoom-controls.png -->
-
-### Settings and AMOLED theme
-
-<!-- Add screenshot: screenshots/settings.png -->
 
 ## Why this project exists
 
